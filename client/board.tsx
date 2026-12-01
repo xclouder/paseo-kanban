@@ -472,7 +472,7 @@ export function BoardView({ theme, host, layout, navigation, workspaceId, api, p
   const favoriteCards = [
     ...filterCards(all, { query, projectId: '', workspaceId, provider: '', pinned: true, attention: false, hidden: false }),
     ...filterCards(all, { query, projectId: '', workspaceId, provider: '', pinned: true, attention: false, hidden: true }),
-  ].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.title.localeCompare(b.title));
+  ].sort((a, b) => b.activityAt.localeCompare(a.activityAt) || a.title.localeCompare(b.title));
   const active = all.find(card => card.id === selected);
   const projects = [...new Map((board.data?.workspaces ?? []).filter(w => !workspaceId || w.id === workspaceId).map(w => [w.projectId, { id: w.projectId, name: w.project }])).values()];
   const count = (id?: string) => scope.filter(card => !card.hidden && (!id || card.projectId === id)).length;
@@ -653,7 +653,7 @@ function FavoritePanel({ c, cards, total, query, compact, busy, navigation, clea
         <View style={{ ...row, gap: 8, flexWrap: 'wrap', paddingHorizontal: compact ? 15 : 17, paddingVertical: 11, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.surface0 }}>
           <Icon name={stageIcons[card.stage]} size={14} color={stageColor(card.stage, c)} /><Text style={{ color: stageColor(card.stage, c), fontSize: 11 }}>{stageNames[card.stage]}</Text>
           <Icon name="Bot" size={13} color={c.foregroundMuted} /><Text style={{ color: c.foregroundMuted, fontSize: 11 }}>{card.provider}</Text>
-          <Text style={{ color: c.foregroundMuted, fontSize: 11 }}>{relativeTime(card.updatedAt)}</Text><View style={{ flex: 1 }} />
+          <Text style={{ color: c.foregroundMuted, fontSize: 11 }}>{relativeTime(card.activityAt)}</Text><View style={{ flex: 1 }} />
           {card.agent && navigation && <Button c={c} small icon="ArrowUpRight" label={`打开 Paseo 会话 ${card.title}`} onPress={() => navigation.openAgent({ agentId: card.agent!.id })}>打开会话</Button>}
           <Button c={c} small icon="ChevronRight" label={`查看常用会话详情 ${card.title}`} onPress={() => select(card.id)}>查看详情</Button>
         </View>
@@ -693,7 +693,7 @@ function MobileTaskPicker({ c, cards, busy, openCreate, select, launch, favorite
             <View style={{ ...row, gap: 8, marginBottom: 9 }}><Text numberOfLines={1} style={{ flex: 1, color: c.foregroundMuted, fontSize: 12 }}>{card.project} / {card.workspace}</Text>{card.priority === 'high' && <View style={{ borderRadius: 5, paddingHorizontal: 7, paddingVertical: 3, backgroundColor: c.surface2 }}><Text style={{ color: c.statusWarning, fontSize: 11, fontWeight: '700' }}>高优先级</Text></View>}</View>
             <Text style={{ color: c.foreground, fontSize: 16, lineHeight: 23, fontWeight: '700' }}>{card.title}</Text>
             {card.description ? <Text numberOfLines={2} style={{ color: c.foregroundMuted, fontSize: 13, lineHeight: 20, marginTop: 7 }}>{card.description}</Text> : null}
-            <View style={{ ...row, gap: 7, marginTop: 13 }}><Icon name="Bot" size={14} color={c.foregroundMuted} /><Text style={{ flex: 1, color: c.foregroundMuted, fontSize: 12 }}>{card.provider}</Text><Text style={{ color: c.foregroundMuted, fontSize: 12 }}>{relativeTime(card.updatedAt)}</Text></View>
+            <View style={{ ...row, gap: 7, marginTop: 13 }}><Icon name="Bot" size={14} color={c.foregroundMuted} /><Text style={{ flex: 1, color: c.foregroundMuted, fontSize: 12 }}>{card.provider}</Text><Text style={{ color: c.foregroundMuted, fontSize: 12 }}>{relativeTime(card.activityAt)}</Text></View>
           </Pressable>
           <View style={{ ...row, gap: 9, padding: 12, paddingTop: 0 }}>
             {canLaunch ? <Pressable accessibilityRole="button" accessibilityLabel={`开始执行 ${card.title}`} accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => launch(card.id)} style={({ pressed }) => ({ ...row, flex: 1, minHeight: 46, justifyContent: 'center', gap: 8, borderRadius: 10, backgroundColor: c.accent, opacity: busy ? 0.4 : pressed ? 0.76 : 1 })}><Icon name="Play" size={17} color={c.accentForeground} /><Text style={{ color: c.accentForeground, fontSize: 14, fontWeight: '700' }}>开始执行</Text></Pressable> : <Pressable accessibilityRole="button" accessibilityLabel={`查看任务详情 ${card.title}`} onPress={() => select(card.id)} style={({ pressed }) => ({ ...row, flex: 1, minHeight: 44, justifyContent: 'center', gap: 8, borderRadius: 10, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface0, opacity: pressed ? 0.72 : 1 })}><Text style={{ color: c.foreground, fontSize: 14, fontWeight: '600' }}>查看详情</Text><Icon name="ChevronRight" size={16} color={c.foregroundMuted} /></Pressable>}
@@ -772,7 +772,7 @@ function TaskCard({ card, c, selected, busy, onSelect, onFavorite }: { card: Car
       {card.tags.length > 0 && <View style={{ ...wrap, gap: 5, marginBottom: 12 }}>{card.tags.slice(0, 3).map(tag => <Text key={tag} style={{ color: c.foregroundMuted, fontSize: 10, backgroundColor: c.surface2, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 3 }}>{tag}</Text>)}{card.tags.length > 3 && <Text style={{ color: c.foregroundMuted, fontSize: 10 }}>+{card.tags.length - 3}</Text>}</View>}
       {(card.task?.attachments.length ?? 0) > 0 && <View style={{ ...row, gap: 5, marginBottom: 11 }}><Icon name="Paperclip" size={12} color={c.foregroundMuted} /><Text style={{ color: c.foregroundMuted, fontSize: 10 }}>{card.task!.attachments.length} 个附件</Text></View>}
       <View style={{ ...row, gap: 6, marginBottom: 13 }}><View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: card.agent && agentIsRunning(card.agent) ? c.accent : card.stage === 'blocked' ? c.statusDanger : c.foregroundMuted }} /><Text style={{ color: card.stage === 'blocked' ? c.statusDanger : c.foregroundMuted, fontSize: 10 }}>{runtime}</Text></View>
-      <View style={{ ...row, gap: 6, borderTopWidth: 1, borderTopColor: c.border, paddingTop: 11 }}><Icon name="Bot" size={13} color={c.foregroundMuted} /><Text numberOfLines={1} style={{ color: c.foregroundMuted, fontSize: 10, maxWidth: 85 }}>{card.provider}</Text><View style={{ flex: 1 }} />{card.priority === 'high' && <Icon name="SignalHigh" size={13} color={c.statusWarning} />}<Text style={{ color: c.foregroundMuted, fontSize: 10 }}>{relativeTime(card.updatedAt)}</Text></View>
+      <View style={{ ...row, gap: 6, borderTopWidth: 1, borderTopColor: c.border, paddingTop: 11 }}><Icon name="Bot" size={13} color={c.foregroundMuted} /><Text numberOfLines={1} style={{ color: c.foregroundMuted, fontSize: 10, maxWidth: 85 }}>{card.provider}</Text><View style={{ flex: 1 }} />{card.priority === 'high' && <Icon name="SignalHigh" size={13} color={c.statusWarning} />}<Text style={{ color: c.foregroundMuted, fontSize: 10 }}>{relativeTime(card.activityAt)}</Text></View>
     </Pressable>
   </View>;
 }

@@ -1,6 +1,6 @@
 import type { PaseoApi, PaseoAgent, PaseoWorkspace } from '@getpaseo/client';
 import { createProjectWorkspaceInput, MAX_ATTACHMENT_FILES, MAX_ATTACHMENT_TOTAL_SIZE, type AddInboxInput, type CompleteReviewInput, type CreateInput, type CreateProjectWorkspaceInput, type HideDoneInput, type MoveInput, type PatchInboxInput, type PatchInput } from '../shared/contracts';
-import { agentIsRunning, buildCards, defaultModeId, defaultThinkingOptionId, inboxEntrySchema, metadataSchema, resolveStage, taskSchema, type Agent, type BoardStore, type Metadata, type Snapshot, type TaskAttachment, type Workspace } from '../shared/model';
+import { agentIsRunning, buildCards, compareCards, defaultModeId, defaultThinkingOptionId, inboxEntrySchema, metadataSchema, resolveStage, taskSchema, type Agent, type BoardStore, type Metadata, type Snapshot, type TaskAttachment, type Workspace } from '../shared/model';
 import { Store } from './store';
 import { applyProjectAction, type ProjectAction } from '../shared/projects';
 import { createHash, randomUUID } from 'node:crypto';
@@ -356,7 +356,7 @@ export class BoardService {
       meta.stage = input.stage; meta.stageTurn = agent?.lastUserMessageAt ?? null;
       // Reindex a lane under the same writer lock, avoiding drifting fractional ranks.
       const snapshot = await this.read(paseo, false);
-      const lane = buildCards({ ...snapshot, store: data }).filter(c => c.stage === input.stage && c.id !== input.id).sort((a, b) => a.order - b.order);
+      const lane = buildCards({ ...snapshot, store: data }).filter(c => c.stage === input.stage && c.id !== input.id).sort(compareCards);
       const before = input.beforeId ? lane.findIndex(c => c.id === input.beforeId) : -1;
       const ids = lane.map(c => c.id);
       ids.splice(before < 0 ? ids.length : before, 0, input.id);

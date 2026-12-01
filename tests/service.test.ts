@@ -7,7 +7,7 @@ import { createPaseoApi, type PaseoApi } from '@getpaseo/client';
 import { Store } from '../server/store';
 import { BoardService, collectPages } from '../server/service';
 import { fixture } from '../preview/fixture';
-import { buildCards, emptyStore, metadataSchema, taskSchema } from '../shared/model';
+import { buildCards, compareCards, emptyStore, metadataSchema, taskSchema } from '../shared/model';
 
 async function setup(t: TestContext) {
   const directory = await mkdtemp(join(tmpdir(), 'paseo-kanban-test-'));
@@ -533,6 +533,17 @@ test('batch completion marks every reviewed task done atomically', async t => {
   assert.equal(data.sessions['session-05'].stage, 'done');
   assert.equal(data.sessions['session-06'].stage, 'done');
   assert(data.sessions['session-05'].stageTurn);
+});
+
+test('dragging a review card preserves the visible order of untouched cards', async t => {
+  const { service } = await setup(t);
+  const { api, agents } = mockApi();
+  for (const [index, day] of [22, 21, 24, 20].entries()) {
+    agents[index + 4].lastUserMessageAt = `2026-11-${day}T08:00:00Z`;
+  }
+  await service.move({ id: 'agent:session-08', stage: 'review', beforeId: 'agent:session-05' }, api);
+  const lane = buildCards(await service.read(api)).filter(card => card.stage === 'review').sort(compareCards);
+  assert.deepEqual(lane.map(card => card.agent?.id), ['session-07', 'session-08', 'session-05', 'session-06']);
 });
 test('batch hide removes every completed task from the board atomically', async t => {
   const { service, store } = await setup(t); const { api } = mockApi();

@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PluginTheme } from '@getpaseo/plugin';
 import { BoardView, type BoardApi } from '../client/board';
-import { agentIsRunning, buildCards, defaultModeId, defaultThinkingOptionId, metadataSchema, snapshotSchema, taskSchema } from '../shared/model';
+import { agentIsRunning, buildCards, compareCards, defaultModeId, defaultThinkingOptionId, metadataSchema, snapshotSchema, taskSchema } from '../shared/model';
 import { fixture } from './fixture';
 import { applyProjectAction } from '../shared/projects';
 import './style.css';
@@ -55,7 +55,7 @@ const api: BoardApi = {
     if (stage === 'running' && !card.agent) throw new Error('请在任务详情中点击“开始执行”，启动 Agent。');
     if (stage !== 'running' && card.agent && agentIsRunning(card.agent)) throw new Error('Agent 仍在执行，结束后会自动进入待审核。');
     Object.assign(metadata(id), { stage, stageTurn: card.agent?.lastUserMessageAt ?? null });
-    const ids = buildCards(data).filter(c => c.stage === stage && c.id !== id).sort((a, b) => a.order - b.order).map(c => c.id);
+    const ids = buildCards(data).filter(c => c.stage === stage && c.id !== id).sort(compareCards).map(c => c.id);
     const at = beforeId ? ids.indexOf(beforeId) : -1; ids.splice(at < 0 ? ids.length : at, 0, id);
     ids.forEach((cid, i) => { metadata(cid).order = i + 1; }); persist();
   },

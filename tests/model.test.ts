@@ -146,6 +146,25 @@ test('favorites do not change board sorting while favorite filtering and hiding 
   assert.equal(filterCards(cards, { ...filters, hidden: true })[0].id, cards[0].id);
 });
 
+test('restoring an old session cannot move it ahead of a recent review', () => {
+  const snapshot = fixture();
+  snapshot.store = emptyStore();
+  const [recent, restored, withoutMessages] = snapshot.agents.slice(4, 7);
+  recent.lastUserMessageAt = '2026-11-24T07:44:00Z';
+  recent.updatedAt = '2026-11-24T07:45:00Z';
+  restored.lastUserMessageAt = '2026-11-14T08:00:00Z';
+  restored.updatedAt = '2026-11-24T07:57:00Z';
+  withoutMessages.lastUserMessageAt = null;
+  withoutMessages.createdAt = '2026-11-10T08:00:00Z';
+  withoutMessages.updatedAt = '2026-11-24T07:58:00Z';
+  const cards = buildCards({ ...snapshot, agents: [withoutMessages, restored, recent] })
+    .filter(card => card.stage === 'review');
+  const visible = filterCards(cards, { query: '', projectId: '', provider: '', pinned: false, attention: false, hidden: false });
+  assert.deepEqual(visible.map(card => card.agent?.id), [recent.id, restored.id, withoutMessages.id]);
+  assert.equal(visible[1].activityAt, restored.lastUserMessageAt);
+  assert.equal(visible[2].activityAt, withoutMessages.createdAt);
+});
+
 
 
 test('failed turn can stay done until a new prompt, live work or permission', () => {

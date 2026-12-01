@@ -96,7 +96,7 @@ export type Snapshot = z.infer<typeof snapshotSchema>;
 export type Card = Metadata & {
   id: string; title: string; stage: Stage; workspaceId: string | null;
   workspace: string; project: string; projectId: string; cwd: string;
-  provider: string; updatedAt: string; agent?: Agent; task?: Task;
+  provider: string; activityAt: string; agent?: Agent; task?: Task;
 };
 
 export function agentIsRunning(agent: Agent): boolean {
@@ -134,7 +134,8 @@ export function buildCards(snapshot: Snapshot): Card[] {
       workspace: ws?.name ?? '工作区不可用', project: ws?.project ?? '其他项目',
       projectId: ws?.projectId ?? 'unknown', cwd: ws?.directory ?? agent?.cwd ?? '',
       provider: agent?.provider ?? task?.provider.split('/')[0] ?? '',
-      updatedAt: agent?.updatedAt ?? task?.updatedAt ?? '', agent, task });
+      // Restoring an agent can refresh updatedAt without a new conversation turn.
+      activityAt: agent ? agent.lastUserMessageAt || agent.createdAt : task?.updatedAt ?? '', agent, task });
   }
   for (const task of Object.values(snapshot.store.tasks)) add(task.id, task, task.agentId ? agents.get(task.agentId) : undefined, task);
   for (const agent of snapshot.agents) {
@@ -144,9 +145,17 @@ export function buildCards(snapshot: Snapshot): Card[] {
 }
 
 export interface Filters { query: string; projectId: string; workspaceId?: string; provider: string; pinned: boolean; attention: boolean; hidden: boolean }
+const priorityRank = { high: 0, medium: 1, low: 2 };
+
+export function compareCards(a: Card, b: Card): number {
+  return priorityRank[a.priority] - priorityRank[b.priority]
+    || a.order - b.order
+    || b.activityAt.localeCompare(a.activityAt)
+    || a.id.localeCompare(b.id);
+}
+
 export function filterCards(cards: Card[], filters: Filters): Card[] {
   const words = filters.query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  const rank = { high: 0, medium: 1, low: 2 };
   return cards.filter(card => {
     if (card.hidden !== filters.hidden || (filters.projectId && card.projectId !== filters.projectId)) return false;
     if (filters.workspaceId && card.workspaceId !== filters.workspaceId) return false;
@@ -155,7 +164,7 @@ export function filterCards(cards: Card[], filters: Filters): Card[] {
     if (filters.attention && card.stage !== 'blocked' && card.stage !== 'review') return false;
     const text = [card.title, card.description, card.cwd, card.workspace, card.project, card.provider, card.id, card.agent?.id, ...card.tags].join(' ').toLocaleLowerCase();
     return words.every(word => text.includes(word));
-  }).sort((a, b) => rank[a.priority] - rank[b.priority] || a.order - b.order || b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
+  }).sort(compareCards);
 }
 
 export function relativeTime(value: string, now = Date.now()): string {
