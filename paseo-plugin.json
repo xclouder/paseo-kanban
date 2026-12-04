@@ -1,1 +1,1 @@
-{ "id": "paseo-kanban", "requirements": { "paseo": ">=0.15.0 <0.19.0" } }
+{ "id": "paseo-kanban", "requirements": { "paseo": ">=0.15.0 <0.20.0" } }
